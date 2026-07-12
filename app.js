@@ -772,6 +772,12 @@ function settingsHTML() {
     <div class="sechead">Monthly Budget</div>
     <div class="glass r20">${stepRow('Spending budget', `${cur()}${fmtNum(st.moneyMonthly)}`, 'moneyMonthly')}</div>
 
+    <div class="sechead">Weight</div>
+    <div class="glass r20">
+      ${stepRow('Goal weight', `${S.weightGoal.toFixed(1)} kg`, 'weightGoal')}
+      ${stepRow('Current weight', S.weight.length ? `${last(S.weight).toFixed(1)} kg` : '—', 'weightCurrent')}
+    </div>
+
     <div class="sechead">Appearance</div>
     <div class="glass r20 segrow">${seg('light', 'sun', 'Light')}${seg('dark', 'moon', 'Dark')}${seg('auto', null, 'Auto')}</div>
 
@@ -1085,10 +1091,10 @@ const ACTIONS = {
     save(); render();
   },
   step: el => {
-    const inc = { calDaily: 50, moneyDaily: 5, moneyMonthly: 50 };
+    const inc = { calDaily: 50, moneyDaily: 5, moneyMonthly: 50, weightGoal: 0.5, weightCurrent: 0.1 };
     const k = el.dataset.key;
-    const delta = parseInt(el.dataset.d, 10) * (inc[k] || 1);
-    S.settings[k] = Math.max(0, S.settings[k] + delta);
+    const delta = parseFloat(el.dataset.d) * (inc[k] || 1);
+    setStepValue(k, Math.max(0, getStepValue(k) + delta));
     save(); render();
   },
   stepEdit: el => {
@@ -1097,7 +1103,7 @@ const ACTIONS = {
     inp.className = 'stepval stepedit';
     inp.type = 'text';
     inp.inputMode = 'decimal';
-    inp.value = S.settings[key];
+    inp.value = getStepValue(key) || '';
     el.replaceWith(inp);
     inp.focus();
     inp.select();
@@ -1106,13 +1112,13 @@ const ACTIONS = {
       if (done) return;
       done = true;
       const v = parseFloat(inp.value);
-      if (!isNaN(v) && v >= 0) S.settings[key] = Math.round(v);
+      if (!isNaN(v) && v >= 0) setStepValue(key, v);
       save(); render();
     };
     inp.addEventListener('blur', commit);
     inp.addEventListener('keydown', e => {
       if (e.key === 'Enter') inp.blur();
-      else if (e.key === 'Escape') { inp.value = S.settings[key]; inp.blur(); }
+      else if (e.key === 'Escape') { inp.value = getStepValue(key); inp.blur(); }
     });
   },
   setTheme: el => { S.themeMode = el.dataset.mode; save(); render(); },
@@ -1167,6 +1173,21 @@ const ACTIONS = {
     save(); render();
   },
 };
+
+/* stepper values live in different places: settings, weight goal, weight series */
+function getStepValue(k) {
+  if (k === 'weightGoal') return S.weightGoal;
+  if (k === 'weightCurrent') return S.weight.length ? last(S.weight) : 0;
+  return S.settings[k];
+}
+function setStepValue(k, v) {
+  if (k === 'weightGoal') S.weightGoal = Math.round(v * 10) / 10;
+  else if (k === 'weightCurrent') {
+    const w = Math.round(v * 10) / 10;
+    if (S.weight.length) S.weight[S.weight.length - 1] = w;
+    else S.weight.push(w);
+  } else S.settings[k] = Math.round(v);
+}
 
 function studyStop() {
   const sec = studyElapsed();
