@@ -81,6 +81,17 @@ function seedState() {
   };
 }
 
+/* blank slate for "Reset all data" — same shape as seedState so every
+   render path keeps working, but no demo entries */
+function emptyState() {
+  const s = seedState();
+  s.weight = Array(14).fill(0);
+  s.calories = Array(14).fill(0);
+  s.money = Array(14).fill(0);
+  s.study = [];
+  return s;
+}
+
 let S = null;
 try { S = JSON.parse(localStorage.getItem(LS_KEY)); } catch (e) { /* corrupted -> reseed */ }
 if (!S || !S.settings || !S.order) S = seedState();
@@ -781,7 +792,7 @@ const ACTIONS = {
   resetAsk: () => { R.overlay = 'reset'; renderOverlay(); },
   resetConfirm: () => {
     localStorage.removeItem(LS_KEY);
-    S = seedState();
+    S = emptyState();
     stopTick();
     R.screen = 'dashboard'; R.overlay = null; R.openRow = null; R.navDir = 'pop';
     save(); render();
