@@ -104,7 +104,7 @@ const R = {
   screen: 'dashboard', overlay: null, logType: null, logValue: '',
   alertTitle: '', alertMsg: '', openRow: null, navDir: 'none',
   form: { name: '', unit: '', limit: '', icon: 'drop', color: C.blue },
-  subjectDraft: '',
+  subjectDraft: '', reorder: false,
 };
 
 /* ============================ theme ============================ */
@@ -269,14 +269,17 @@ function dashCardBody(id) {
 
 function dashHTML() {
   const cards = S.order.filter(id => S.enabled[id]);
+  const headBtn = R.reorder
+    ? `<button class="doneb" data-act="reorderDone">Done</button>`
+    : `<button class="icbtn" data-act="nav" data-to="settings" aria-label="Settings">${ic('gear', 'var(--sub)', 20)}</button>`;
   return `<div class="page" data-swipe="dash">
     <header class="dashhead">
       <div><div class="eyebrow">${todayEyebrow()}</div><h1>Life Cards</h1></div>
-      <button class="icbtn" data-act="nav" data-to="settings" aria-label="Settings">${ic('gear', 'var(--sub)', 20)}</button>
+      ${headBtn}
     </header>
     <div class="stack">${cards.map(id => {
       const m = metaFor(id);
-      return `<div class="glass card" role="button" tabindex="0" data-act="nav" data-to="${id}" aria-label="${esc(m.title)}">
+      return `<div class="glass card${R.reorder ? ' jiggle' : ''}" role="button" tabindex="0" data-act="nav" data-to="${id}" data-id="${id}" aria-label="${esc(m.title)}">
         <div class="cardtop">${iconWrap(m.color, m.icon)}<span class="cardtitle">${esc(m.title)}</span>${ic('chevR', 'var(--ter)', 20, 2.2)}</div>
         ${dashCardBody(id)}
       </div>`;
@@ -789,6 +792,7 @@ const ACTIONS = {
     if (R.screen === id) R.screen = 'dashboard';
     save(); render();
   },
+  reorderDone: () => { R.reorder = false; render(); },
   resetAsk: () => { R.overlay = 'reset'; renderOverlay(); },
   resetConfirm: () => {
     localStorage.removeItem(LS_KEY);
@@ -822,9 +826,83 @@ function stopTick() { if (tick) { clearInterval(tick); tick = null; } }
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (!el) return;
+  if (R.reorder && el.dataset.act !== 'reorderDone') return; // jiggle mode: only Done acts
   const fn = ACTIONS[el.dataset.act];
   if (fn) fn(el, e);
 });
+
+/* ---- long-press to reorder dashboard cards ---- */
+let lpTimer = null, lpX = 0, lpY = 0;
+let drag = null; // { el, items, index, target, startY, rowH }
+
+document.addEventListener('pointerdown', e => {
+  if (R.screen !== 'dashboard' || R.overlay) return;
+  const card = e.target.closest('.card[data-id]');
+  if (!card) return;
+  if (R.reorder) { startDrag(e, card); return; }
+  lpX = e.clientX; lpY = e.clientY;
+  lpTimer = setTimeout(() => {
+    lpTimer = null;
+    R.reorder = true;
+    if (navigator.vibrate) navigator.vibrate(12);
+    render();
+  }, 450);
+});
+document.addEventListener('pointermove', e => {
+  if (lpTimer && (Math.abs(e.clientX - lpX) > 8 || Math.abs(e.clientY - lpY) > 8)) {
+    clearTimeout(lpTimer); lpTimer = null;
+  }
+  if (drag) moveDrag(e);
+});
+document.addEventListener('pointerup', () => {
+  if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
+  if (drag) endDrag();
+});
+document.addEventListener('pointercancel', () => {
+  if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
+  if (drag) endDrag();
+});
+document.addEventListener('contextmenu', e => {
+  if (R.screen === 'dashboard' && e.target.closest('.card[data-id]')) e.preventDefault();
+});
+
+function startDrag(e, card) {
+  e.preventDefault();
+  const items = [...card.parentElement.querySelectorAll('.card[data-id]')];
+  const idx = items.indexOf(card);
+  drag = { el: card, items, index: idx, target: idx, startY: e.clientY, rowH: card.offsetHeight + 16 };
+  card.classList.add('dragging');
+  try { card.setPointerCapture(e.pointerId); } catch (_) { /* older browsers */ }
+}
+function moveDrag(e) {
+  const dy = e.clientY - drag.startY;
+  drag.el.style.transform = `translateY(${dy}px) scale(1.03)`;
+  const t = clamp(drag.index + Math.round(dy / drag.rowH), 0, drag.items.length - 1);
+  if (t === drag.target) return;
+  drag.target = t;
+  drag.items.forEach((it, i) => {
+    if (it === drag.el) return;
+    let off = 0;
+    if (drag.index < t && i > drag.index && i <= t) off = -drag.rowH;
+    else if (drag.index > t && i < drag.index && i >= t) off = drag.rowH;
+    it.style.setProperty('--ty', off + 'px');
+  });
+}
+function endDrag() {
+  const { el, items, index, target } = drag;
+  el.classList.remove('dragging');
+  el.style.transform = '';
+  items.forEach(it => it.style.removeProperty('--ty'));
+  drag = null;
+  if (index !== target) {
+    const visible = S.order.filter(id => S.enabled[id]);
+    const hidden = S.order.filter(id => !S.enabled[id]);
+    visible.splice(target, 0, visible.splice(index, 1)[0]);
+    S.order = visible.concat(hidden);
+    save();
+  }
+  render();
+}
 
 document.addEventListener('input', e => {
   const b = e.target.dataset && e.target.dataset.bind;
@@ -848,6 +926,7 @@ function bindSwipeNav(root) {
     if (sx == null) return;
     const dx = e.clientX - sx, dy = e.clientY - sy;
     sx = null;
+    if (R.reorder) return; // no swipe nav while reordering
     if (Math.abs(dx) < 55 || Math.abs(dx) <= Math.abs(dy)) return;
     if (kind === 'dash' && dx < 0) nav('overview');
     else if (kind === 'overview' && dx > 0) nav('dashboard');

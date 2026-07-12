@@ -312,3 +312,29 @@ h1 { font-size: 32px; font-weight: 800; letter-spacing: -0.5px; line-height: 1.0
 
 .warncircle { width: 56px; height: 56px; border-radius: 50%; background: rgba(255,59,48,0.13); display: inline-flex; align-items: center; justify-content: center; }
 .pillbtn { padding: 8px 20px; border-radius: 20px; background: #0A84FF; color: #fff; font-size: 15px; font-weight: 700; }
+
+/* ---- long-press reorder (jiggle mode) ---- */
+.card { -webkit-touch-callout: none; }
+@keyframes lcJiggle {
+  0%, 100% { transform: translateY(var(--ty, 0px)) rotate(-0.5deg); }
+  50%      { transform: translateY(var(--ty, 0px)) rotate(0.5deg); }
+}
+.card.jiggle {
+  animation: lcJiggle 0.3s ease-in-out infinite;
+  touch-action: none;
+  user-select: none; -webkit-user-select: none;
+  cursor: grab;
+}
+.card.jiggle:nth-child(2n) { animation-delay: 0.15s; }
+.card.jiggle.dragging {
+  animation: none;
+  z-index: 30;
+  cursor: grabbing;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.38);
+  opacity: 0.95;
+}
+.doneb {
+  padding: 7px 18px; border-radius: 19px;
+  background: #0A84FF; color: #fff;
+  font-size: 15px; font-weight: 700; letter-spacing: -0.2px;
+}
