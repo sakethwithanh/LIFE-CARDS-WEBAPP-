@@ -98,8 +98,8 @@ function emptyState() {
 }
 
 let S = null;
-try { S = JSON.parse(localStorage.getItem(LS_KEY)); } catch (e) { /* corrupted -> reseed */ }
-if (!S || !S.settings || !S.order) S = seedState();
+try { S = JSON.parse(localStorage.getItem(LS_KEY)); } catch (e) { /* corrupted -> restart blank */ }
+if (!S || !S.settings || !S.order) S = emptyState(); // first open: everything starts at zero
 if (!S.studyRun) S.studyRun = { running: false, subject: null, startedAt: null };
 if (!S.themeMode) S.themeMode = 'auto';
 function save() { localStorage.setItem(LS_KEY, JSON.stringify(S)); }
@@ -249,10 +249,13 @@ function dashCardBody(id) {
     const prev = ser.length ? ser[clamp(ser.length - 8, 0, ser.length - 1)] : curW;
     const diff = curW - prev, down = diff <= 0;
     const tc = down ? C.green : C.red;
+    const trend = ser.length > 1
+      ? `<div><span class="trend" style="background:${tc}1f;color:${tc}">${ic(down ? 'down' : 'up', tc, 13, 2.5)}${Math.abs(diff).toFixed(1)} kg · 7d</span></div>`
+      : `<div class="subline">No entries yet — tap + to log.</div>`;
     return `<div style="display:flex;align-items:flex-end;justify-content:space-between">
       <div>
-        <span class="bignum">${curW.toFixed(1)}</span> <span class="bigunit">kg</span>
-        <div><span class="trend" style="background:${tc}1f;color:${tc}">${ic(down ? 'down' : 'up', tc, 13, 2.5)}${Math.abs(diff).toFixed(1)} kg · 7d</span></div>
+        <span class="bignum">${ser.length ? curW.toFixed(1) : '—'}</span> <span class="bigunit">kg</span>
+        ${trend}
       </div>
       ${sparkline(ser.slice(-7), m.color)}
     </div>`;
@@ -955,7 +958,7 @@ function resetDialogHTML() {
   return `<div class="dialogwrap"><div class="dialog alertbox">
     <span class="warncircle">${ic('warn', C.red, 30)}</span>
     <div class="dlgtitle" style="font-size:19px">Reset all data?</div>
-    <div class="dlgsub" style="line-height:1.4;margin-top:7px">Every entry, custom card and setting will be wiped and replaced with the sample data.</div>
+    <div class="dlgsub" style="line-height:1.4;margin-top:7px">Every entry, custom card and setting will be wiped clean.</div>
     <div class="btnrow">
       <button class="btn ghost" data-act="scrim">Cancel</button>
       <button class="btn danger" data-act="resetConfirm">Reset</button>
