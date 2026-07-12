@@ -767,6 +767,7 @@ function settingsHTML() {
     <div class="glass r20">
       ${stepRow('Calories', `${fmtNum(st.calDaily)} kcal`, 'calDaily')}
       ${stepRow('Spending', `${cur()}${st.moneyDaily}`, 'moneyDaily')}
+      ${stepRow('Study goal', `${st.studyGoal} min`, 'studyGoal')}
     </div>
 
     <div class="sechead">Monthly Budget</div>
@@ -1091,7 +1092,7 @@ const ACTIONS = {
     save(); render();
   },
   step: el => {
-    const inc = { calDaily: 50, moneyDaily: 5, moneyMonthly: 50, weightGoal: 0.5, weightCurrent: 0.1 };
+    const inc = { calDaily: 50, moneyDaily: 5, moneyMonthly: 50, weightGoal: 0.5, weightCurrent: 0.1, studyGoal: 15 };
     const k = el.dataset.key;
     const delta = parseFloat(el.dataset.d) * (inc[k] || 1);
     setStepValue(k, Math.max(0, getStepValue(k) + delta));
