@@ -85,9 +85,9 @@ function seedState() {
    render path keeps working, but no demo entries */
 function emptyState() {
   const s = seedState();
-  s.weight = Array(14).fill(0);
-  s.calories = Array(14).fill(0);
-  s.money = Array(14).fill(0);
+  s.weight = [];
+  s.calories = [];
+  s.money = [];
   s.study = [];
   return s;
 }
